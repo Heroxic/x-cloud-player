@@ -48,13 +48,15 @@ jobs:
       - name: Build macOS bundle
         run: npx tauri build --target ${{ matrix.target }}
 
-      - name: Rename DMG (GitHub 资产名仅支持 ASCII)
+      - name: Rename DMG (统一 ASCII 资产名)
         shell: bash
         run: |
           set -euo pipefail
           version=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          src="target/${{ matrix.target }}/release/bundle/dmg"/*.dmg
-          dest="target/${{ matrix.target }}/release/bundle/dmg/XCloudPlayer_${version}_${{ matrix.target }}.dmg"
+          dmg_dir="target/${{ matrix.target }}/release/bundle/dmg"
+          src=$(find "$dmg_dir" -maxdepth 1 -name '*.dmg' | head -n 1)
+          if [ -z "$src" ]; then echo "未找到 DMG 文件" && exit 1; fi
+          dest="$dmg_dir/XCloudPlayer_${version}_${{ matrix.target }}.dmg"
           cp "$src" "$dest"
           echo "DMG=$dest" >> "$GITHUB_ENV"
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "X网盘播放器",
+  "productName": "XCloudPlayer",
   "version": "0.1.0",
   "identifier": "com.xcloud.player",
   "build": {
