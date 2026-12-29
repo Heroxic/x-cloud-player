@@ -1,0 +1,33 @@
+# Node / 前端
+node_modules/
+dist/
+*.local
+
+# Rust
+target/
+core/target/
+src-tauri/target/
+**/*.rs.bk
+
+# 本地运行产物与调试
+.dbg/
+debug-video-library-playback.md
+src-tauri/runtime/
+*.log
+
+# IDE / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Android 构建缓存与本地配置
+android-tv/.gradle/
+android-tv/build/
+android-tv/app/build/
+android-tv/local.properties
+android-tv/.idea/
+
+# 凭据与敏感文件（正常只存在于用户数据目录，防止误提交）
+secure/
+cookie.txt
