@@ -115,6 +115,9 @@ fn main() {
         .join("XCloudPlayer");
     let _ = std::fs::create_dir_all(&data_dir);
     init_logging(&data_dir);
+    // 企业网络对 CDN 的 DNS 拦截/证书替换是间歇性的；检测到本机代理时全局启用，
+    // reqwest（系统代理走 env）与 mpv 内的 libcurl 都会读取这些环境变量。
+    xcp_core::net::apply_to_process_env();
 
     let runtime_dir = runtime_dir();
     log::info!("X网盘播放器启动, data_dir={data_dir:?}, runtime_dir={runtime_dir:?}");

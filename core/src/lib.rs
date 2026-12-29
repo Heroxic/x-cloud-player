@@ -9,6 +9,7 @@ pub mod cover;
 pub mod db;
 pub mod ffi;
 pub mod library;
+pub mod net;
 pub mod quark;
 pub mod tmdb;
 

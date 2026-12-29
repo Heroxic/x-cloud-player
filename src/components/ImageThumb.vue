@@ -8,14 +8,82 @@ const props = defineProps<{ fid: string; name?: string }>();
 const src = ref("");
 const failed = ref(false);
 const root = ref<HTMLElement | null>(null);
-let observer: IntersectionObserver | null = null;
-let loaded = false;
+
+// ============ 模块级共享资源：避免 5892 张图各建一个 observer / 并发下载打满网络 ============
+interface PendingTask {
+  run: () => void;
+}
+
+const MAX_CONCURRENT = 4;
+const DOWNLOAD_TIMEOUT_MS = 20000;
+const observer = createSharedObserver();
+const queue: PendingTask[] = [];
+let active = 0;
+
+function pump() {
+  while (active < MAX_CONCURRENT && queue.length > 0) {
+    const task = queue.shift();
+    if (!task) return;
+    active += 1;
+    // 不 await：完成计数在任务内部收尾
+    task.run();
+  }
+}
+
+function schedule(fn: () => Promise<void>) {
+  queue.push({
+    run: () => {
+      fn().catch(() => {}).finally(() => {
+        active -= 1;
+        pump();
+      });
+    },
+  });
+  pump();
+}
+
+function createSharedObserver(): IntersectionObserver {
+  return new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const target = entry.target as LoadableEl;
+          target.__xcpLoad?.();
+          observer.unobserve(target);
+        }
+      }
+    },
+    { rootMargin: "200px" },
+  );
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("下载超时")), ms);
+    promise.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+}
+
+type LoadableEl = HTMLElement & { __xcpLoad?: () => void };
+
+// ============ 组件状态 ============
+let registered = false;
 
 async function load() {
-  if (loaded) return;
-  loaded = true;
   try {
-    const data = await core<{ local_path: string }>("image.open", { fid: props.fid });
+    const data = await withTimeout(
+      core<{ local_path: string }>("image.open", { fid: props.fid }),
+      DOWNLOAD_TIMEOUT_MS,
+    );
     src.value = coverUrl(data.local_path);
   } catch {
     failed.value = true;
@@ -24,20 +92,16 @@ async function load() {
 
 onMounted(() => {
   if (!root.value) return;
-  observer = new IntersectionObserver(
-    (entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        void load();
-        observer?.disconnect();
-      }
-    },
-    { rootMargin: "300px" },
-  );
+  (root.value as LoadableEl).__xcpLoad = () => {
+    if (registered) return;
+    registered = true;
+    schedule(load);
+  };
   observer.observe(root.value);
 });
 
 onUnmounted(() => {
-  observer?.disconnect();
+  if (root.value) observer.unobserve(root.value);
 });
 </script>
 

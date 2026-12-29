@@ -1,8 +1,8 @@
-<script setup lang="ts">
-import { onMounted, ref } from "vue";
+﻿<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { core } from "../bridge";
 import { loadImages, navigate, openAlbum, openImage, openPlayer, refreshLibrary, showToast, startScanPolling, store } from "../store";
-import type { Album, RecentItem } from "../types";
+import type { Album, RecentItem, ImageItem } from "../types";
 import AlbumCard from "../components/AlbumCard.vue";
 import RecentCard from "../components/RecentCard.vue";
 import ImageThumb from "../components/ImageThumb.vue";
@@ -17,12 +17,37 @@ const activeTab = ref<"video" | "image">("video");
 const imageMode = ref<"large" | "small" | "list">(
   (localStorage.getItem("xcp-image-view") as "large" | "small" | "list") || "large",
 );
+/** 分批渲染：一次只挂载一部分图片卡片，滚动到底部自动追加，避免几千个 DOM 卡住页面 */
+const IMAGE_BATCH = 240;
+const visibleCount = ref(IMAGE_BATCH);
+const moreSentinel = ref<HTMLElement | null>(null);
+let moreObserver: IntersectionObserver | null = null;
 let imagesLoaded = false;
+
+const visibleImages = computed<ImageItem[]>(() => store.images.slice(0, visibleCount.value));
 
 function setImageMode(mode: "large" | "small" | "list") {
   imageMode.value = mode;
   localStorage.setItem("xcp-image-view", mode);
 }
+
+function watchMoreImages() {
+  moreObserver?.disconnect();
+  if (!moreSentinel.value) return;
+  moreObserver = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting) && visibleCount.value < store.images.length) {
+      visibleCount.value = Math.min(visibleCount.value + IMAGE_BATCH, store.images.length);
+    }
+  });
+  moreObserver.observe(moreSentinel.value);
+}
+
+watch(() => activeTab.value === "image" && visibleCount.value < store.images.length, (needWatch) => {
+  nextTick(() => {
+    if (needWatch) watchMoreImages();
+    else moreObserver?.disconnect();
+  });
+});
 
 /** 切换到图片页签时按需加载图片列表 */
 function switchTab(tab: "video" | "image") {
@@ -188,7 +213,7 @@ onMounted(() => {
 
         <div v-else-if="imageMode === 'large'" class="image-grid large">
           <div
-            v-for="img in store.images"
+            v-for="img in visibleImages"
             :key="img.fid"
             class="image-tile glass-card"
             data-focusable
@@ -206,7 +231,7 @@ onMounted(() => {
 
         <div v-else-if="imageMode === 'small'" class="image-grid small">
           <div
-            v-for="img in store.images"
+            v-for="img in visibleImages"
             :key="img.fid"
             class="image-tile glass-card"
             data-focusable
@@ -223,7 +248,7 @@ onMounted(() => {
 
         <div v-else class="image-grid">
           <div
-            v-for="img in store.images"
+            v-for="img in visibleImages"
             :key="img.fid"
             class="image-card glass-card"
             data-focusable
@@ -242,6 +267,14 @@ onMounted(() => {
               <span>{{ formatSize(img.size) }}</span>
             </div>
           </div>
+        </div>
+
+        <div
+          v-if="visibleCount < store.images.length"
+          ref="moreSentinel"
+          class="image-more-sentinel"
+        >
+          <span>加载更多图片…</span>
         </div>
       </template>
     </div>
@@ -371,6 +404,16 @@ h2 {
 
 .image-count {
   font-size: 12px;
+  color: var(--text-faint);
+}
+
+.image-more-sentinel {
+  height: 48px;
+  margin: 12px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
   color: var(--text-faint);
 }
 
@@ -529,3 +572,4 @@ body.tv-mode .album-grid {
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
 }
 </style>
+

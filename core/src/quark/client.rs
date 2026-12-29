@@ -18,12 +18,14 @@ pub struct QuarkClient {
 
 impl QuarkClient {
     pub fn new() -> Self {
-        let http = reqwest::Client::builder()
-            .user_agent(UA)
-            .timeout(Duration::from_secs(30))
-            .connect_timeout(Duration::from_secs(10))
-            .build()
-            .expect("http client");
+        let http = crate::net::apply_to_reqwest(
+            reqwest::Client::builder()
+                .user_agent(UA)
+                .timeout(Duration::from_secs(30))
+                .connect_timeout(Duration::from_secs(10)),
+        )
+        .build()
+        .expect("http client");
         Self { http, cookie: RwLock::new(None) }
     }
 
