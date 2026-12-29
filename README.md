@@ -61,11 +61,20 @@ x-cloud-player/
 
 ### Windows
 
-1. 从 [GitHub Releases](../../releases) 下载 `X网盘播放器_0.1.0_x64-setup.exe`
+1. 从 [GitHub Releases](../../releases) 下载 `XCloudPlayer_0.1.0_x64-setup.exe`
 2. 双击安装（如遇 SmartScreen 提示，点击"仍要运行"——安装包未经微软商店签名）
 3. 启动后扫码登录夸克账号，点击"刷新网盘"开始扫描
 
 系统要求：Windows 10/11 x64；WebView2 Runtime（Win11 内置，Win10 安装器会自动装）。
+
+### macOS（Apple Silicon / Intel）
+
+1. 从 [GitHub Releases](../../releases) 下载对应架构的 `XCloudPlayer_0.1.0_aarch64-apple-darwin.dmg`（M1/M2/M3/M4）或 `..._x86_64-apple-darwin.dmg`（Intel）
+2. 打开 DMG，将应用拖入"应用程序"文件夹
+3. 首次打开若提示"无法验证开发者"：右键点击应用 → 打开，或到 **系统设置 → 隐私与安全性** 允许打开（应用未经公证签名）
+4. 数据目录：`~/Library/Application Support/XCloudPlayer`
+
+> **macOS 版功能说明**：媒体库扫描、专辑归类、封面生成与图片查看器完整可用；视频播放依赖 libmpv 窗口嵌入方案，目前仅在 Windows 与 Android TV 端提供，macOS 端播放会给出明确提示，后续版本考虑接入。
 
 ### Android TV（电视）
 
@@ -114,6 +123,12 @@ npm run package:android   # 产物在 dist-android/
 ```powershell
 npm run tauri dev      # 桌面端调试
 ```
+
+### macOS 构建说明
+`.app/.dmg` 只能在 macOS 上打包（需 Xcode 工具链）。本仓库自带 GitHub Actions 工作流
+`.github/workflows/build-macos.yml`：推送 `v*` 标签或在 Actions 页手动触发
+（勾选"上传到 Release"），即可在 `macos-latest` runner 上构建 Apple Silicon 与
+Intel 两个 DMG 并自动附加到 Release。
 
 ## 技术说明
 
