@@ -53,9 +53,9 @@ jobs:
         run: |
           set -euo pipefail
           version=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          src="src-tauri/target/${{ matrix.target }}/release/bundle/dmg"/*.dmg
-          dest="src-tauri/target/${{ matrix.target }}/release/bundle/dmg/XCloudPlayer_${version}_${{ matrix.target }}.dmg"
-          cp $src "$dest"
+          src="target/${{ matrix.target }}/release/bundle/dmg"/*.dmg
+          dest="target/${{ matrix.target }}/release/bundle/dmg/XCloudPlayer_${version}_${{ matrix.target }}.dmg"
+          cp "$src" "$dest"
           echo "DMG=$dest" >> "$GITHUB_ENV"
 
       - name: Upload workflow artifact
