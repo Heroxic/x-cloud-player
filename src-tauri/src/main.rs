@@ -70,6 +70,48 @@ fn video_close() {
     mpv::close()
 }
 
+/// 非 Windows 平台的占位实现：保持命令名一致，前端可正常调用但得到明确提示。
+#[cfg(not(windows))]
+#[derive(serde::Deserialize)]
+pub struct VideoRect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+fn video_open(
+    _window: WebviewWindow,
+    _app: AppHandle,
+    _rect: VideoRect,
+    _url: String,
+    _cookie: String,
+    _start_position: f64,
+    _hwdec: bool,
+) -> Result<(), String> {
+    Err("视频播放当前仅支持 Windows 与 Android TV 版本".to_string())
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+fn video_set_rect(_window: WebviewWindow, _rect: VideoRect) {}
+
+#[cfg(not(windows))]
+#[tauri::command]
+fn video_control(_action: String, _value: Option<f64>) -> Result<(), String> {
+    Err("视频播放当前仅支持 Windows 与 Android TV 版本".to_string())
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+fn video_set_visible(_visible: bool) {}
+
+#[cfg(not(windows))]
+#[tauri::command]
+fn video_close() {}
+
 #[tauri::command]
 fn read_log(state: State<AppState>, lines: Option<usize>) -> String {
     let log_dir = state.core.data_dir.join("logs");
@@ -109,10 +151,15 @@ fn runtime_dir() -> PathBuf {
 }
 
 fn main() {
+    #[cfg(windows)]
     let data_dir = std::env::var("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::temp_dir())
         .join("XCloudPlayer");
+    #[cfg(not(windows))]
+    let data_dir = std::env::var("HOME")
+        .map(|h| PathBuf::from(h).join("Library").join("Application Support").join("XCloudPlayer"))
+        .unwrap_or_else(|_| std::env::temp_dir().join("XCloudPlayer"));
     let _ = std::fs::create_dir_all(&data_dir);
     init_logging(&data_dir);
     // 企业网络对 CDN 的 DNS 拦截/证书替换是间歇性的；检测到本机代理时全局启用，
@@ -139,7 +186,7 @@ fn main() {
 
     builder = builder.setup(|app| {
         // #region debug-point B:local-render-probe
-        #[cfg(debug_assertions)]
+        #[cfg(all(windows, debug_assertions))]
         if let Ok(url) = std::env::var("XCP_TEST_VIDEO_URL") {
             let state = app.state::<AppState>();
             let window = app.get_webview_window("main").expect("主窗口");

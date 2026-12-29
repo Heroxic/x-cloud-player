@@ -1,0 +1,74 @@
+name: build-macos
+
+# macOS 安装包只能在 macOS 上打包（.app/.dmg），用 GitHub Actions runner 构建，
+# 产物为 Apple Silicon (aarch64) 与 Intel (x86_64) 两个 DMG。
+
+on:
+  workflow_dispatch:
+    inputs:
+      attach_release:
+        description: "构建完成后上传 DMG 到 Release v0.1.0"
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+          - target: x86_64-apple-darwin
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build macOS bundle
+        run: npx tauri build --target ${{ matrix.target }}
+
+      - name: Rename DMG (GitHub 资产名仅支持 ASCII)
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          src="src-tauri/target/${{ matrix.target }}/release/bundle/dmg"/*.dmg
+          dest="src-tauri/target/${{ matrix.target }}/release/bundle/dmg/XCloudPlayer_${version}_${{ matrix.target }}.dmg"
+          cp $src "$dest"
+          echo "DMG=$dest" >> "$GITHUB_ENV"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macOS-${{ matrix.target }}
+          path: ${{ env.DMG }}
+          if-no-files-found: error
+
+      - name: Attach DMG to Release
+        if: ${{ github.event_name == 'push' || inputs.attach_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0
+          files: ${{ env.DMG }}
+          fail_on_unmatched_files: true
