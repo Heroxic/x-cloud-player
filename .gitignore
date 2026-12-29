@@ -31,3 +31,6 @@ android-tv/.idea/
 # 凭据与敏感文件（正常只存在于用户数据目录，防止误提交）
 secure/
 cookie.txt
+android-tv/keystore.properties
+android-tv/*.keystore
+android-tv/*.jks
